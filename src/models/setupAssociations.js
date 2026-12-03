@@ -30,17 +30,17 @@ const setupAssociations = () => {
         as: 'cardapio'
     });
 
-    Pedidos.belongsTo(Status, { foreignKey: 'id_status', as: 'status_pedido' });
+    Pedidos.belongsTo(Status, { foreignKey: { name: 'id_status', allowNull: true }, as: 'status_pedido', onDelete: 'SET NULL', onUpdate: 'CASCADE' });
 
-    Pedidos.belongsTo(Pagamentos, { foreignKey: 'id_pagamento', as: 'pagamento_pedido' });
+    Pedidos.belongsTo(Pagamentos, { foreignKey: { name: 'id_pagamento', allowNull: true }, as: 'pagamento_pedido', onDelete: 'SET NULL', onUpdate: 'CASCADE' });
 
-    Pedidos.belongsTo(Entregadores, { foreignKey: 'id_entregadores', as: 'entregador' });
+    Pedidos.belongsTo(Entregadores, { foreignKey: { name: 'id_entregadores', allowNull: true }, as: 'entregador', onDelete: 'SET NULL', onUpdate: 'CASCADE' });
 
     Pedidos.hasMany(Carrinhos, { foreignKey: 'id_pedidos', as: 'itens_sacola' });
 
     Carrinhos.belongsTo(Cardapios, { foreignKey: 'id_cardapios', as: 'produto' });
 
-    console.log('✅ Associações do banco de dados configuradas e corrigidas!');
+    console.log('✅ Associações do banco de dados configuradas!');
 };
 
 export default setupAssociations;

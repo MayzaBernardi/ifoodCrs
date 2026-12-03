@@ -2,6 +2,7 @@ import express from "express";
 import pessoasController from "../controllers/pessoasController.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import verifyAdmin from "../middlewares/verifyAdmin.js";
+import verifyDonoOuAdmin from "../middlewares/verifyDonoOuAdmin.js";
 
 const router = express.Router();
 
@@ -14,7 +15,7 @@ router.get('/pessoas/get-all', verifyToken, pessoasController.get);
 
 router.get('/pessoas/get-by-id/:id', verifyToken, pessoasController.getById);
 
-router.patch('/pessoas/update/:id', pessoasController.update);
+router.patch('/pessoas/update/:id', verifyToken, verifyDonoOuAdmin('id'), pessoasController.update);
 
 
 router.delete('/pessoas/delete/:id', verifyAdmin, pessoasController.destroy);

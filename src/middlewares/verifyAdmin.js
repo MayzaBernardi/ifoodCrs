@@ -1,56 +1,22 @@
-import jwt from 'jsonwebtoken';
-import { QueryTypes } from 'sequelize'; 
-import { sequelize } from '../config/index.js'; 
+import { lerToken, possuiPapel, respostaNaoAutenticado, respostaProibido } from '../utils/auth.js';
 
 const verifyAdmin = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
-        
-        if (!authHeader) {
-            return res.status(401).send({
-                message: 'Acesso negado! Token não fornecido.',
-            });
+        const usuario = lerToken(req);
+
+        if (!usuario) {
+            return respostaNaoAutenticado(res);
         }
 
-        const token = authHeader.split(` `) [1];
-
-        const user = jwt.verify(token, process.env.SECRET_KEY);
-
-        if (!user.idUsuario) {
-            return res.status(401).send({
-                message: 'Acesso negado! Token inválido.',
-            });
+        if (!(await possuiPapel(usuario.idUsuario, ['admin']))) {
+            return respostaProibido(res, 'Acesso restrito! Exclusivo para administradores.');
         }
 
-            
-            const verifyUserAdmin = await sequelize.query(`
-                SELECT papel as "nomePerfil"
-                FROM perfis_usuario 
-                WHERE id_pessoa = :userId 
-                AND (papel = 'Admin' OR papel = 'admin')`, 
-                {
-                    replacements: { userId: user.idUsuario }, 
-                    type: QueryTypes.SELECT            
-                }); 
-            ({
-            replacements: { userId: user.idUsuario }, 
-            type: QueryTypes.SELECT            
-        });
-
-
-        if (verifyUserAdmin.length === 0) {
-            return res.status(403).send({
-                message: 'Acesso restrito! Exclusivo para administradores.',
-            });
-        }
-
+        req.user = usuario;
         return next();
 
     } catch (error) {
-        return res.status(401).send({
-            message: 'Ops! Token inválido ou expirado.',
-            error: error.message,
-        });
+        return respostaNaoAutenticado(res, 'Ops! Token inválido ou expirado.', error.message);
     }
 };
 

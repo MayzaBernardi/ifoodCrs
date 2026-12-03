@@ -12,7 +12,7 @@ export default async (file, parametros) => {
         let filepath = `public/${parametros.tabela}/${parametros.tipo}${parametros.id}${extensao}`;
         let uploadPath = `${__dirname}/../../${filepath}`;
 
-        file.mv(uploadPath);
+        await file.mv(uploadPath);
         return {
             type: 'success',
             message: 'upload feito',

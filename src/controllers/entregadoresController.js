@@ -1,3 +1,4 @@
+import { possuiPapel } from '../utils/auth.js';
 import entregadores from '../models/EntregadoresModel.js';
 import Pessoas from '../models/PessoasModel.js';
 import pedidos from '../models/PedidosModel.js';
@@ -60,6 +61,13 @@ const create = async (req, res) => {
             return res.status(400).send({
                 type: 'error',
                 message: 'O campo id_pessoa é obrigatório!',
+                data: null,
+            });
+        }
+        if (String(id_pessoa) !== String(req.user.idUsuario) && !(await possuiPapel(req.user.idUsuario, ['admin']))) {
+            return res.status(403).send({
+                type: 'error',
+                message: 'Você só pode cadastrar a si mesmo como entregador!',
                 data: null,
             });
         }
