@@ -2,9 +2,6 @@ import { sequelize } from '../config/index.js';
 import { DataTypes } from 'sequelize';
 import Pessoas from './PessoasModel.js';
 import Cupons from './CuponsModel.js';
-import Entregadores from './EntregadoresModel.js';
-import Pagamentos from './PagamentosModel.js';
-import Status from './StatusModel.js';
 import Enderecos from './EnderecosModel.js';
 
 const Pedidos = sequelize.define('Pedidos', {
@@ -53,39 +50,6 @@ Pedidos.belongsTo(Cupons, {
     }
 });
 
-
-Pedidos.belongsTo(Pagamentos, {
-    as: 'pagamento',
-    onDelete: 'SET NULL',           
-    onUpdate: 'CASCADE',
-    foreignKey: {
-        name: 'id_pagamento',
-        allowNull: true,
-        field: 'id_pagamento'
-    }
-});
-
-Pedidos.belongsTo(Status, {
-    as: 'status',
-    onDelete: 'SET NULL',
-    onUpdate: 'CASCADE',
-    foreignKey: {
-        name: 'id_status',
-        allowNull: true,
-        field: 'id_status'
-    }
-});
-
-// Pedidos.belongsTo(Entregadores, {
-//     as: 'entregador',
-//     onDelete: 'SET NULL',
-//     onUpdate: 'CASCADE',
-//     foreignKey: {
-//         name: 'id_entregadores',
-//         allowNull: true,
-//         field: 'id_entregadores'
-//     }
-// });
 
 Pedidos.belongsTo(Enderecos, {
     as: 'endereco',

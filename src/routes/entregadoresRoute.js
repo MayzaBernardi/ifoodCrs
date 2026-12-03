@@ -13,11 +13,11 @@ router.get('/entregadores/pedidos/pendentes', verifyColaborador, entregadoresCon
 
 
 router.post('/entregadores/pegar-pedido/:id', verifyColaborador, entregadoresController.postPegarPedido);
-router.post('/entregadores/create', entregadoresController.create);
+router.post('/entregadores/create', verifyToken, entregadoresController.create);
 
 router.delete('/entregadores/destroy/:id', verifyAdmin, entregadoresController.destroy);
 
-router.put('/entregadores/entregar-pedido/:id', verifyAdmin, entregadoresController.entregarPedido);
+router.put('/entregadores/entregar-pedido/:id', verifyColaborador, entregadoresController.entregarPedido);
 
 router.put('/entregadores/update/:id', verifyAdmin, entregadoresController.update);
 

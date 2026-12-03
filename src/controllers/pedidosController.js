@@ -8,7 +8,7 @@ import status from "../models/StatusModel.js";
 import TipoPagamento from "../models/TipoPagamentoModel.js";
 import cardapios from "../models/CardapiosModel.js";
 import Carrinhos from "../models/CarrinhosModel.js";
-import setupAssociations from "../models/setupAssociations.js";
+import { sequelize } from "../config/index.js";
 
 const get = async (req, res) => {
     try {
@@ -174,7 +174,7 @@ const destroy = async (req, res) => {
     }
 }
 
-const PostFinalizarPedido = async (req, res) => {
+const finalizarPedido = async (req, res) => {
     try {
         const { id } = req.params;
 
@@ -221,55 +221,71 @@ const PostFinalizarPedido = async (req, res) => {
 }
 
 
-const fazerCheckout = async (req, res) => {
+const checkout = async (req, res) => {
+    const transaction = await sequelize.transaction();
     try {
-        const { id_pessoas, id_enderecos, id_pagamento, observacao, itens_sacola } = req.body;
+        // A pessoa vem do token, nunca do corpo da requisição
+        const id_pessoas = req.user.idUsuario;
+        const { id_enderecos, id_pagamento, observacao, itens_sacola } = req.body;
 
-        if (!id_pessoas || !id_enderecos || !id_pagamento || !itens_sacola || itens_sacola.length === 0) {
-            return res.status(400).json({ 
-                type: 'error', 
-                message: 'Faltam dados para finalizar o pedido (pessoa, endereço, pagamento ou itens)!' 
+        if (!id_enderecos || !id_pagamento || !Array.isArray(itens_sacola) || itens_sacola.length === 0) {
+            await transaction.rollback();
+            return res.status(400).json({
+                type: 'error',
+                message: 'Faltam dados para finalizar o pedido (endereço, pagamento ou itens)!'
+            });
+        }
+
+        // O valor vem do cardápio, não do cliente
+        const idsCardapio = [...new Set(itens_sacola.map(item => item.id_cardapios))];
+        const produtos = await cardapios.findAll({ where: { id: idsCardapio }, transaction });
+        const precoPorId = new Map(produtos.map(p => [p.id, p.preco]));
+
+        if (idsCardapio.some(id => !precoPorId.has(id))) {
+            await transaction.rollback();
+            return res.status(400).json({
+                type: 'error',
+                message: 'Um ou mais itens do cardápio não existem!'
             });
         }
 
         const novoPedido = await pedidos.create({
-            id_pessoas: id_pessoas,
-            id_enderecos: id_enderecos,
-            id_pagamento: id_pagamento,
+            id_pessoas,
+            id_enderecos,
+            id_pagamento,
             observacao: observacao || 'Sem observações',
-            data_pedido: new Date(), 
+            data_pedido: new Date(),
             id_status: 1,
-            id_cupons: null, 
+            id_cupons: null,
             id_entregadores: null
-        });
+        }, { transaction });
 
-        
-        const itensParaSalvar = itens_sacola.map(item => {
-            return {
-                id_pedidos: novoPedido.id, 
+        await Carrinhos.bulkCreate(
+            itens_sacola.map(item => ({
+                id_pedidos: novoPedido.id,
                 id_cardapios: item.id_cardapios,
-                valor_individual: item.valor_individual
-            };
-        });
+                valor_individual: precoPorId.get(item.id_cardapios)
+            })),
+            { transaction }
+        );
 
-        await Carrinhos.bulkCreate(itensParaSalvar);
+        await transaction.commit();
 
         return res.status(201).json({
             type: 'success',
             message: 'Pedido realizado com sucesso! A cozinha já está preparando.',
-            data: {
-                numero_pedido: novoPedido.id
-            }
+            data: { numero_pedido: novoPedido.id }
         });
 
     } catch (error) {
+        await transaction.rollback();
         console.error("Erro no Checkout:", error.message);
-        return res.status(500).json({ 
+        return res.status(500).json({
             type: 'error',
             message: 'Ops! Ocorreu um erro interno ao processar seu pedido.',
-            error: error.message 
+            error: error.message
         });
     }
 }
 
-export default { get, create, getById, getByPessoaId, update, destroy, getDisponiveisParaEntrega, PostFinalizarPedido, fazerCheckout};
+export default { get, create, getById, getByPessoaId, update, destroy, getDisponiveisParaEntrega, finalizarPedido, checkout };

@@ -1,51 +1,22 @@
-import jwt from 'jsonwebtoken';
-import PerfilUsuario from '../models/PerfilUsuarioModel.js';
+import { lerToken, possuiPapel, respostaNaoAutenticado, respostaProibido } from '../utils/auth.js';
 
 const verifyColaborador = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
+        const usuario = lerToken(req);
 
-        if (!authHeader) {
-            return res.status(403).send({
-                type: 'error',
-                message: 'Acesso negado! Cadê o token?',
-                data: []
-            });
+        if (!usuario) {
+            return respostaNaoAutenticado(res);
         }
 
-        
-        const token = authHeader.split(` `) [1];
-
-        const usuarioDecodificado = jwt.verify(token, process.env.SECRET_KEY);
-
-        
-        const perfilColaborador = await PerfilUsuario.findOne({
-            where: {
-                id_pessoa: usuarioDecodificado.idUsuario,
-                papel: ['entregador', 'admin']
-            }
-        });
-
-        if (!perfilColaborador) {
-            return res.status(403).send({
-                type: 'error',
-                message: 'Acesso restrito! Exclusivo para entregadores colaboradores.',
-                data: []
-            });
+        if (!(await possuiPapel(usuario.idUsuario, ['entregador', 'admin']))) {
+            return respostaProibido(res, 'Acesso restrito! Exclusivo para entregadores colaboradores.');
         }
-        
-        
-        next(); 
-        
+
+        req.user = usuario;
+        return next();
+
     } catch (error) {
-        
-        console.error("Erro no verifyColaborador:", error.message);
-        
-        return res.status(401).send({
-            type: 'error',
-            message: 'Ops! O token é inválido ou expirou.',
-            data: error.message
-        });
+        return respostaNaoAutenticado(res, 'Ops! Token inválido ou expirado.', error.message);
     }
 };
 

@@ -1,45 +1,25 @@
-import jwt from 'jsonwebtoken';
-import Pessoas from '../models/PessoasModel.js'; 
+import Pessoas from '../models/PessoasModel.js';
+import { lerToken, respostaNaoAutenticado } from '../utils/auth.js';
 
 const verifyToken = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
+        const usuario = lerToken(req);
 
-        if (!authHeader) {
-            return res.status(403).send({
-                type: 'error',
-                message: 'Acesso negado! Cadê o token?',
-                data: []
-            });
+        if (!usuario) {
+            return respostaNaoAutenticado(res);
         }
 
-        const token = authHeader.split(` `) [1];
-
-        const usuarioDecodificado = jwt.verify(token, process.env.SECRET_KEY);
-
-        const pessoaExiste = await Pessoas.findOne({
-            where: {
-                id: usuarioDecodificado.idUsuario 
-            }
-        });
+        const pessoaExiste = await Pessoas.findByPk(usuario.idUsuario);
 
         if (!pessoaExiste) {
-            return res.status(403).send({
-                type: 'error',
-                message: 'Usuário não autenticado ou não existe mais!',
-                data: []
-            });
+            return respostaNaoAutenticado(res, 'Usuário não autenticado ou não existe mais!');
         }
-        
-        next(); 
-        
+
+        req.user = usuario;
+        return next();
+
     } catch (error) {
-        return res.status(500).send({
-            type: 'error',
-            message: 'Ops! O token é inválido ou expirou.',
-            data: error.message,
-            console: console.error(error.message)
-        });
+        return respostaNaoAutenticado(res, 'Ops! O token é inválido ou expirou.', error.message);
     }
 };
 
