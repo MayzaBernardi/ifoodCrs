@@ -6,6 +6,7 @@ import favoritos from '../models/FavoritosModel.js';
 import ArquivosCardapio from '../models/ArquivosCardapioModel.js'; 
 import axios from 'axios';
 import bcrypt from 'bcryptjs';
+import PerfilUsuario from '../models/PerfilUsuarioModel.js';
 
 
 const get = async (req, res) => {
@@ -164,10 +165,20 @@ const create = async (req, res) => {
             email 
         });
 
+        // Vincula a pessoa logada como responsável pelo restaurante
+        await PerfilUsuario.create({
+            papel: 'restaurante',
+            id_pessoa: req.user.idUsuario,
+            id_restaurante: novoRestaurante.id
+        });
+
+        const dados = novoRestaurante.toJSON();
+        delete dados.senha;
+
         return res.status(201).send({
             type: 'success',
             message: 'Restaurante criado com sucesso!',
-            data: novoRestaurante,
+            data: dados,
         });
 
     } catch (error) {

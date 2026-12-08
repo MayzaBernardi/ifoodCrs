@@ -119,14 +119,45 @@ const createRestauranteEndereco = async (req, res) => {
     }
 }
 
-const createEnderecoPessoa = async (req, res) => {
+// Endereços de uma pessoa. A rota garante que só o dono (ou admin) acessa.
+const getByPessoa = async (req, res) => {
     try {
-        const { logradouro, numero, cidade, estado, cep, id_pessoas } = req.body;
-
-        if (!logradouro || !numero || !id_pessoas) {
+        const { id_pessoas } = req.params;
+        if (isNaN(id_pessoas)) {
             return res.status(400).send({
                 type: 'error',
-                message: 'Os campos logradouro, número e id_pessoas são obrigatórios!',
+                message: 'O id da pessoa deve ser um número!',
+                data: null,
+            });
+        }
+        const dados = await enderecos.findAll({
+            where: { id_pessoas },
+            order: [['id', 'ASC']]
+        });
+        return res.status(200).send({
+            type: 'success',
+            message: 'Endereços listados com sucesso!',
+            data: dados,
+        });
+    } catch (error) {
+        return res.status(500).send({
+            type: 'error',
+            message: 'Ops! Ocorreu um erro ao buscar os endereços.',
+            data: error.message,
+        });
+    }
+}
+
+const createEnderecoPessoa = async (req, res) => {
+    try {
+        // A pessoa vem do token, nunca do corpo da requisição
+        const id_pessoas = req.user.idUsuario;
+        const { logradouro, numero, cidade, estado, cep } = req.body;
+
+        if (!logradouro || !numero) {
+            return res.status(400).send({
+                type: 'error',
+                message: 'Os campos logradouro e número são obrigatórios!',
             });
         }
 
@@ -198,8 +229,9 @@ const destroy = async (req, res) => {
                 data: null,
             });
         }
+        // Só apaga se o endereço for da pessoa logada
         const deleted = await enderecos.destroy({
-            where: { id }
+            where: { id, id_pessoas: req.user.idUsuario }
         });
         if (!deleted) {
             return res.status(404).send({
@@ -224,6 +256,7 @@ const destroy = async (req, res) => {
 
 export default {
     get,
+    getByPessoa,
     getRestaurantes,
     getById,
     getByRestaurante,

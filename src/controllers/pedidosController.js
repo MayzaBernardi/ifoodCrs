@@ -221,6 +221,56 @@ const finalizarPedido = async (req, res) => {
 }
 
 
+// Pedidos que contêm pratos do restaurante, já no formato da tela do gestor.
+const getByRestaurante = async (req, res) => {
+    try {
+        const { id_restaurantes } = req.params;
+
+        if (isNaN(id_restaurantes)) {
+            return res.status(400).json({ type: 'error', message: 'O id do restaurante deve ser um número!' });
+        }
+
+        const listaPedidos = await pedidos.findAll({
+            include: [
+                { model: pessoas, as: 'pessoa', attributes: ['id', 'nome'] },
+                { model: status, as: 'status_pedido' },
+                {
+                    model: Carrinhos,
+                    as: 'itens_sacola',
+                    required: true,
+                    include: [{
+                        model: cardapios,
+                        as: 'produto',
+                        required: true,
+                        where: { id_restaurantes }
+                    }]
+                }
+            ],
+            order: [['id', 'DESC']]
+        });
+
+        const data = listaPedidos.map((pedido) => ({
+            id: pedido.id,
+            nome_cliente: pedido.pessoa?.nome ?? null,
+            data_pedido: pedido.data_pedido,
+            observacao: pedido.observacao,
+            id_status: pedido.id_status,
+            status: pedido.status_pedido?.situacao ?? null,
+            valor_total: pedido.itens_sacola.reduce((acc, item) => acc + Number(item.valor_individual || 0), 0),
+            itens: pedido.itens_sacola.map((item) => ({
+                id_cardapios: item.id_cardapios,
+                nome_prato: item.produto?.nome_prato,
+                valor_individual: item.valor_individual
+            }))
+        }));
+
+        return res.status(200).json({ type: 'success', message: 'Pedidos do restaurante listados!', data });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ type: 'error', message: error.message });
+    }
+}
+
 const checkout = async (req, res) => {
     const transaction = await sequelize.transaction();
     try {
@@ -288,4 +338,4 @@ const checkout = async (req, res) => {
     }
 }
 
-export default { get, create, getById, getByPessoaId, update, destroy, getDisponiveisParaEntrega, finalizarPedido, checkout };
+export default { get, create, getById, getByPessoaId, getByRestaurante, update, destroy, getDisponiveisParaEntrega, finalizarPedido, checkout };
