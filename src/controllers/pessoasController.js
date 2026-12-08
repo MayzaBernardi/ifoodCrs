@@ -5,6 +5,28 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import enviarEmail from '../utils/sendMail.js';
 
+// Remove campos sensíveis e anexa os perfis (papel + restaurante vinculado).
+const montarSessao = async (pessoa) => {
+    const dados = pessoa.toJSON();
+    delete dados.senha;
+    delete dados.token_recuperacao;
+    delete dados.token_expiracao;
+
+    const perfis = await PerfilUsuario.findAll({
+        where: { id_pessoa: pessoa.id },
+        attributes: ['papel', 'id_restaurante'],
+        raw: true
+    });
+
+    const perfilRestaurante = perfis.find(p => p.papel?.toLowerCase() === 'restaurante');
+
+    return {
+        ...dados,
+        perfis: perfis.map(p => p.papel?.toLowerCase()),
+        id_restaurante: perfilRestaurante?.id_restaurante ?? null
+    };
+};
+
 const get = async (req, res) => {
     try{
 
@@ -90,6 +112,18 @@ const update = async (req, res) => {
 
         
         if (req.body.senha) {
+            // O próprio usuário precisa confirmar a senha atual para trocá-la.
+            if (String(req.user?.idUsuario) === String(pessoa.id)) {
+                const senhaConfere = req.body.senhaAtual
+                    && await bcrypt.compare(req.body.senhaAtual, pessoa.senha);
+                if (!senhaConfere) {
+                    return res.status(400).send({
+                        type: 'error',
+                        message: 'Senha atual incorreta!',
+                        data: null,
+                    });
+                }
+            }
             const saltRounds = 10;
             req.body.senha = await bcrypt.hash(req.body.senha, saltRounds);
         }
@@ -198,7 +232,7 @@ const register = async (req, res) => {
         return res.status(201).send({
             type: 'success',
             message: 'Pessoa criada com sucesso!',
-            data: { ...pessoa.toJSON(), token },
+            data: { ...(await montarSessao(pessoa)), token },
         });
     } catch(error){
         console.error(error.message);
@@ -255,7 +289,7 @@ const login = async (req, res) => {
         return res.status(200).send({
             type: 'success',
             message: 'Login realizado com sucesso!',
-            data: { ...pessoa.toJSON(), token },
+            data: { ...(await montarSessao(pessoa)), token },
         });
     } catch (error) {
         console.error(error.message);
